@@ -30,6 +30,18 @@ auto_orient() {
   exiftool -q -overwrite_original -n -Orientation=1 "$img"
 }
 
+# Große Kamerafotos (z.B. 26 MP) machen den Hugo-Build zu langsam (Timeout),
+# daher lange Kante auf MAX_EDGE px begrenzen; EXIF inkl. GPS bleibt erhalten
+MAX_EDGE=3000
+shrink() {
+  local img="$1" w h
+  read -r w h < <(magick identify -format '%w %h\n' "$img")
+  if [ "$w" -gt "$MAX_EDGE" ] || [ "$h" -gt "$MAX_EDGE" ]; then
+    echo "      verkleinere (${w}x${h} -> max ${MAX_EDGE}px)"
+    magick "$img" -resize "${MAX_EDGE}x${MAX_EDGE}>" -quality 88 "$img"
+  fi
+}
+
 if [ -d "_inbox" ]; then
   for inbox_dir in _inbox/*/; do
     slug="$(basename "$inbox_dir")"
@@ -73,7 +85,10 @@ if [ -d "_inbox" ]; then
       esac
 
       chmod u+w "$dest"
-      [ "${dest##*.}" = "jpg" ] && auto_orient "$dest"
+      if [ "${dest##*.}" = "jpg" ]; then
+        auto_orient "$dest"
+        shrink "$dest"
+      fi
       rm -f "$f"
       n=$((n + 1))
     done
@@ -86,8 +101,10 @@ echo "==> Baue Tailwind CSS"
 npm run build:css
 
 echo "==> Baue Seite (Testlauf)"
-rm -rf public resources/_gen
-hugo --minify
+# resources/_gen behalten: sonst rechnet Hugo alle Fotos neu und läuft ins Timeout.
+# --gc entfernt nicht mehr genutzte Bildvarianten aus dem Cache
+rm -rf public
+hugo --minify --gc
 
 echo "==> Build ok"
 

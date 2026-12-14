@@ -9,6 +9,9 @@ defaultContentLanguage = "de"
 enableRobotsTXT = true
 summaryLength = 0
 
+# Bei leerem Bild-Cache (frischer Clone) dauert das Rechnen aller Fotos länger als die 60 s Standard
+timeout = "5m"
+
 [pagination]
   pagerSize = 15
 
